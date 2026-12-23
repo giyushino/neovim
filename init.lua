@@ -22,10 +22,20 @@ vim.opt.ignorecase = true
 
 vim.o.timeoutlen = 300
 
+-- yanks (y) also go to the system clipboard; deletes and pastes stay vim-only
+vim.api.nvim_create_autocmd('TextYankPost', {
+  callback = function()
+    if vim.v.event.operator == 'y' then
+      vim.fn.setreg('+', vim.v.event.regcontents, vim.v.event.regtype)
+    end
+  end,
+})
+
 -- vim.g.neovide_opacity = 0.3
 -- vim.g.transparency = 0
 
 require("configs.lazy")
+require("paste_image") -- <leader>p in a blog post pastes the clipboard image
 
 -- snacks keybinds
 vim.keymap.set("n", "<leader>e", function() require("snacks").explorer() end, { desc = "File explorer" })
@@ -79,6 +89,15 @@ function RunScript()
   elseif filetype == "tex" then
     vim.cmd('VimtexCompile')
     
+  elseif filetype == "typst" then
+    -- compile, then open the pdf in zathura (it auto-reloads on later saves)
+    vim.cmd('!typst compile ' .. vim.fn.shellescape(current_file))
+    local pdf = vim.fn.expand('%:p:r') .. '.pdf'
+    TypstViewers = TypstViewers or {}
+    if vim.v.shell_error == 0 and vim.fn.jobwait({ TypstViewers[pdf] or -1 }, 0)[1] ~= -1 then
+      TypstViewers[pdf] = vim.fn.jobstart({ 'zathura', pdf }, { detach = true })
+    end
+
   elseif filetype == 'sh' then
     vim.cmd('!chmod +x ' .. vim.fn.shellescape(current_file) .. ' && ' .. vim.fn.shellescape(current_file))
 
